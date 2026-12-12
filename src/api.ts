@@ -4,6 +4,7 @@
 // the API call itself. That is the point of Deck owning the auth — a plugin that leaks a token
 // here leaks an hour of read-only calendar access, not a Google account.
 import { googleAccounts, googleToken, configRead, configWrite } from "../shim/bridge.js";
+import { fetchFeeds } from "./feeds";
 import { mergeAccounts, toEvents, weekBounds, weekDays, type CalEvent, type GoogleEvent } from "./events";
 
 /** Cached under the "plugin-" prefix, in Deck's config dir on this machine.
@@ -102,28 +103,35 @@ async function calendars(token: string): Promise<CalListEntry[]> {
 }
 
 /**
- * Fetch one week from every selected calendar of every connected Google account.
+ * Fetch one week from every selected calendar of every connected Google account, and every calendar added by
+ * its address. `fresh` reads those again rather than from the copy kept for a few minutes.
  *
  * `singleEvents` expands a recurring series into its occurrences — without it a daily standup
  * comes back as one event with a recurrence rule, and the week would show it once. `orderBy` is
  * only accepted alongside it, and is redundant once events from several calendars are merged,
  * so it is left off.
  */
-export async function fetchWeek(weekOffset: number): Promise<CalEvent[]> {
+export async function fetchWeek(weekOffset: number, fresh = false): Promise<CalEvent[]> {
   // Every connected account, the default first. A Deck from before there could be several has no
   // googleAccounts, and its one account is the one googleToken() gives; with none connected, that call
   // is also what says so.
   // Through a then, since on such a Deck the call throws rather than rejects.
   const accounts: (string | undefined)[] = await Promise.resolve().then(() => googleAccounts())
     .then((l) => (l.length ? l.map((a) => a.email) : [undefined]), () => [undefined]);
-  const results = await Promise.allSettled(accounts.map((a) => fetchAccount(weekOffset, a)));
+  const [results, feeds] = await Promise.all([
+    Promise.allSettled(accounts.map((a) => fetchAccount(weekOffset, a))),
+    fetchFeeds(weekOffset, fresh),
+  ]);
 
   // One account that fails (its sign-in expired) must not cost the others' week.
   for (const [i, r] of results.entries()) {
-    if (r.status === "rejected") console.warn(`[calendar] reading ${accounts[i] ?? "the account"} failed`, r.reason);
+    // None connected is not worth a line a minute: the grid says so, or the feeds stand alone.
+    if (r.status === "rejected" && accounts[i]) console.warn(`[calendar] reading ${accounts[i] ?? "the account"} failed`, r.reason);
   }
-  if (results.every((r) => r.status === "rejected")) throw (results[0] as PromiseRejectedResult).reason;
-  const events = mergeAccounts(results.map((r) => (r.status === "fulfilled" ? r.value : [])));
+  // Feeds alone are a calendar too: with no Google account connected, the week is theirs. Each feed that
+  // failed says so on its own row.
+  if (results.every((r) => r.status === "rejected") && !feeds.some(Boolean)) throw (results[0] as PromiseRejectedResult).reason;
+  const events = mergeAccounts([...results.map((r) => (r.status === "fulfilled" ? r.value : [])), ...feeds.map((f) => f ?? [])]);
 
   const cache: Cached = { shape: SHAPE, week: weekKey(weekOffset), events, fetched: Date.now() };
   await configWrite(CACHE, JSON.stringify(cache)).catch((e) => console.warn("[calendar] cache save failed", e));

@@ -7,10 +7,12 @@ import { AlertCircle, Link2 } from "lucide-react";
 import { configRead, configWrite } from "../shim/bridge.js";
 import { listen } from "../shim/event.js";
 import { weekDays, weekOffsetOf, type CalEvent } from "./events";
-import { fetchWeek, readCache, weekKey } from "./api";
+import { fetchWeek, forgetAccount, readCache, weekKey } from "./api";
+import { feedErrors, loadFeeds, removeFeed, type Feed } from "./feeds";
 import { setOpen as setModalOpen } from "./store";
 import { Bar, type View } from "./Bar";
-import { Rail, type Cal } from "./Rail";
+import { Rail } from "./Rail";
+import type { Cal } from "./Calendars";
 import { Grid } from "./Grid";
 import { Details } from "./Details";
 import { colorOf, sameDay } from "./look";
@@ -30,6 +32,11 @@ export function Calendar() {
   const [err, setErr] = useState("");
   const [open, setOpen] = useState<CalEvent | null>(null);
   const [hidden, setHidden] = useState<string[]>([]);
+  /** The calendars added by their address, and what went wrong with each at its last read. */
+  const [feeds, setFeeds] = useState<Feed[]>([]);
+  const [feedErr, setFeedErr] = useState<ReadonlyMap<string, string>>(new Map());
+  const refreshFeeds = () => loadFeeds().then(setFeeds);
+  useEffect(() => { void refreshFeeds(); }, []);
   // A tick so the now-line moves and "in 5 min" stays true without a reload.
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t); }, []);
@@ -56,13 +63,14 @@ export function Calendar() {
         const c = await readCache();
         if (c && c.week === weekKey(w)) { got = c.events; at = c.fetched; }
       }
-      got ??= await fetchWeek(w);
+      got ??= await fetchWeek(w, force);
       setEvents(got); setFetched(at);
       if (w === 0) setTodays(got.filter((e) => e.dayKey === new Date().toDateString()));
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
       setEvents([]); setFetched(null);
     }
+    setFeedErr(new Map(feedErrors));
     setBusy(false);
   };
   useEffect(() => { setOpen(null); void load(offset, false); }, [offset]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -78,10 +86,24 @@ export function Calendar() {
   const calendars = useMemo(() => {
     const out: Cal[] = [];
     for (const e of [...todays, ...events]) if (e.calendar && !out.some((c) => c.name === e.calendar)) out.push({ name: e.calendar, color: colorOf(e), account: e.account });
-    // Each account's together, in the order the accounts came (the default first).
+    // A calendar added by its address is listed with nothing on this week too, and when it could not be read.
+    for (const f of feeds) if (!out.some((c) => c.name === f.name)) out.push({ name: f.name, color: f.color, account: f.name });
+    // Each account's together, in the order the accounts came (the default first), then the feeds.
     const order = [...new Set(out.map((c) => c.account))];
-    return out.sort((a, b) => order.indexOf(a.account) - order.indexOf(b.account));
-  }, [events, todays]);
+    const rank = (c: Cal) => (c.feed ? order.length : order.indexOf(c.account));
+    return out.map((c) => {
+      const f = feeds.find((x) => x.name === c.name);
+      return f ? { ...c, feed: f.url, error: feedErr.get(f.url) } : c;
+    }).sort((a, b) => rank(a) - rank(b));
+  }, [events, todays, feeds, feedErr]);
+  const removeCal = async (c: Cal) => {
+    if (!c.feed) return;
+    try { await removeFeed(c.feed); await forgetAccount(c.name); }
+    catch (e) { console.warn(`[calendar] removing "${c.name}" failed`, e); }
+    await refreshFeeds();
+    void load(offset, false);
+  };
+  const added = async () => { await refreshFeeds(); void load(offset, true); };
   const shown = events.filter((e) => !hidden.includes(e.calendar));
   const today = todays.filter((e) => !e.allDay && e.status !== "declined" && !hidden.includes(e.calendar));
 
@@ -92,6 +114,7 @@ export function Calendar() {
   return (
     <div className="flex h-full min-h-0">
       <Rail today={today} nowMin={nowMin} picked={view === "day" ? day : null} week={days} calendars={calendars} hidden={hidden} onToggle={toggle}
+        onRemove={(c) => void removeCal(c)} onAdded={() => void added()}
         onPick={(d) => { setDay(d); setView("day"); }} onOpen={setOpen} />
       <div className="relative flex min-w-0 flex-1 flex-col">
         <Bar view={view} setView={setView} days={days} isToday={view === "week" ? offset === 0 : sameDay(day, now)} fetched={fetched} busy={busy}
@@ -100,7 +123,7 @@ export function Calendar() {
           <div className="mx-4 mt-3 flex items-start gap-2 rounded-[8px] border border-subtle bg-elev px-3 py-2 text-[12px] leading-relaxed"
             style={{ color: disconnected ? "var(--text-secondary)" : "rgb(var(--tone-red-400))" }}>
             {disconnected ? <Link2 size={13} className="mt-0.5 shrink-0" /> : <AlertCircle size={13} className="mt-0.5 shrink-0" />}
-            <span className="min-w-0">{disconnected ? "Connect a Google account from the chip at the top right to see your calendar." : err}</span>
+            <span className="min-w-0">{disconnected ? "Connect a Google account from the chip at the top right, or add a calendar by its address, to see your calendar." : err}</span>
           </div>
         )}
         <Grid days={days} events={shown} now={now} open={open?.id ?? null} onOpen={(e) => setOpen((o) => (o?.id === e.id ? null : e))} />

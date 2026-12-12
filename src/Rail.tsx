@@ -1,24 +1,24 @@
 // The calendar's left column: the next meeting today with its countdown and Join, the rest of today, a month to
-// jump to any day, and the calendars, each of which can be hidden.
+// jump to any day, and the calendars (Calendars.tsx).
 import { useEffect, useState } from "react";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Video } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Clock, Video } from "lucide-react";
 import { openExternal } from "../shim/bridge.js";
 import { monthCells, type CalEvent } from "./events";
 import { colorOf, inMinutes, sameDay, toolBtn } from "./look";
 
-export interface Cal { name: string; color: string; account: string }
+import { Calendars, type Cal } from "./Calendars";
 
-export function Rail({ today, nowMin, picked, week, onPick, calendars, hidden, onToggle, onOpen }: {
+export function Rail({ today, nowMin, picked, week, onPick, calendars, hidden, onToggle, onRemove, onAdded, onOpen }: {
   /** Today's events, timed ones only, and not declined. */
   today: CalEvent[]; nowMin: number;
   /** The day open in Day view, and the days on screen in either. */
   picked: Date | null; week: Date[];
   onPick: (d: Date) => void;
   calendars: Cal[]; hidden: string[]; onToggle: (name: string) => void;
+  onRemove: (c: Cal) => void; onAdded: () => void;
   onOpen: (e: CalEvent) => void;
 }) {
   const later = today.filter((e) => e.endMin > nowMin);
-  const several = new Set(calendars.map((c) => c.account)).size > 1;
   const next = later[0];
   return (
     <aside className="flex w-[240px] shrink-0 flex-col gap-5 overflow-y-auto scroll-thin border-r border-subtle p-4" style={{ background: "var(--bg-panel)" }}>
@@ -59,29 +59,7 @@ export function Rail({ today, nowMin, picked, week, onPick, calendars, hidden, o
 
       <Month picked={picked} week={week} onPick={onPick} />
 
-      {calendars.length > 0 && (
-        <div>
-          <div className="mb-1.5 text-[12px] font-medium text-text-secondary">Calendars</div>
-          {calendars.map((c, i) => {
-            const on = !hidden.includes(c.name);
-            // With several accounts, each one's calendars under its email, unless the first is named after it
-            // (an account's own calendar is).
-            const heading = several && c.account !== calendars[i - 1]?.account && c.name !== c.account;
-            return (
-              <div key={c.name}>
-              {heading && <div className="truncate px-1.5 pb-0.5 pt-1.5 text-[11px] text-text-muted">{c.account}</div>}
-              <button onClick={() => onToggle(c.name)} className="flex w-full items-center gap-2 rounded-[6px] px-1.5 py-1 text-left text-[12.5px] hover:bg-white/[0.04]">
-                <span className="grid size-3.5 shrink-0 place-items-center rounded-[4px] border" style={{ borderColor: c.color, background: on ? c.color : "transparent" }}>
-                  {on && <Check size={10} strokeWidth={3} color="#111" />}
-                </span>
-                <span className={"truncate " + (on ? "text-text-primary" : "text-text-muted")}>{c.name}</span>
-              </button>
-              </div>
-            );
-          })}
-          <div className="mt-2 px-1.5 text-[11px] text-text-muted">Read only</div>
-        </div>
-      )}
+      <Calendars calendars={calendars} hidden={hidden} onToggle={onToggle} onRemove={onRemove} onAdded={onAdded} />
     </aside>
   );
 }
