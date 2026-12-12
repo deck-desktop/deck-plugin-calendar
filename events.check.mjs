@@ -24,7 +24,7 @@ await build({
   entryPoints: [join(import.meta.dirname, "src/events.ts")],
   outfile: out, format: "esm", bundle: false,
 });
-const { toEvents, layout, until, minutes, weekDays, weekBounds, currentIndex, dueSoon, weekOffsetOf, monthCells } =
+const { toEvents, layout, until, minutes, weekDays, weekBounds, currentIndex, dueSoon, weekOffsetOf, monthCells, mergeAccounts } =
   await import(`file://${out}`);
 rmSync(dir, { recursive: true, force: true });
 
@@ -242,6 +242,19 @@ assert.match(api, /const CACHE = "plugin-calendar"/);
   assert.equal(e.calendar, "Work");
   assert.match(e.url, /^https:\/\/www\.google\.com\/calendar/);
   assert.equal(toEvents([{ id: "j", summary: "x", htmlLink: "javascript:alert(1)", start: { dateTime: "2026-12-10T10:00:00" } }])[0].url, "", "only an https page");
+}
+
+// A meeting both accounts were invited to is drawn once, from the first account; others all stay.
+{
+  const at = { start: { dateTime: "2026-12-10T10:00:00" }, end: { dateTime: "2026-12-10T11:00:00" } };
+  const work = toEvents([{ id: "a1", iCalUID: "m@google.com", summary: "Standup", ...at }], "", "Work", "me@work.com");
+  const home = toEvents([{ id: "b1", iCalUID: "m@google.com", summary: "Standup", ...at }, { id: "b2", summary: "Gym", ...at }], "", "Me", "me@gmail.com");
+  assert.equal(work[0].account, "me@work.com");
+  const all = mergeAccounts([work, home]);
+  assert.deepEqual(all.map((e) => [e.title, e.account]), [["Standup", "me@work.com"], ["Gym", "me@gmail.com"]]);
+  // Another occurrence of the same series (another day) is not the same block.
+  const tomorrow = toEvents([{ id: "b3", iCalUID: "m@google.com", summary: "Standup", start: { dateTime: "2026-12-11T10:00:00" }, end: { dateTime: "2026-12-11T11:00:00" } }], "", "Me", "me@gmail.com");
+  assert.equal(mergeAccounts([work, tomorrow]).length, 2);
 }
 
 console.log("calendar: all checks passed");

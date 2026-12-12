@@ -1,10 +1,11 @@
 // The calendar in the modal: the left column (Rail), the bar, the days (Grid) and an event's details (Details).
 // It holds which days are on screen, Day or Week, the week's events, which calendars are hidden and which event
 // is open.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { AlertCircle, Link2 } from "lucide-react";
 import { configRead, configWrite } from "../shim/bridge.js";
+import { listen } from "../shim/event.js";
 import { weekDays, weekOffsetOf, type CalEvent } from "./events";
 import { fetchWeek, readCache, weekKey } from "./api";
 import { setOpen as setModalOpen } from "./store";
@@ -65,12 +66,21 @@ export function Calendar() {
     setBusy(false);
   };
   useEffect(() => { setOpen(null); void load(offset, false); }, [offset]); // eslint-disable-line react-hooks/exhaustive-deps
+  // An account connected, disconnected or made the default: read the week on screen again.
+  const reload = useRef(() => {});
+  reload.current = () => void load(offset, true);
+  useEffect(() => {
+    const un = listen("google-auth-changed", () => reload.current());
+    return () => { void un.then((f) => f()); };
+  }, []);
 
   // Every calendar seen this week, in the order first met, so the list does not reshuffle.
   const calendars = useMemo(() => {
     const out: Cal[] = [];
-    for (const e of [...todays, ...events]) if (e.calendar && !out.some((c) => c.name === e.calendar)) out.push({ name: e.calendar, color: colorOf(e) });
-    return out;
+    for (const e of [...todays, ...events]) if (e.calendar && !out.some((c) => c.name === e.calendar)) out.push({ name: e.calendar, color: colorOf(e), account: e.account });
+    // Each account's together, in the order the accounts came (the default first).
+    const order = [...new Set(out.map((c) => c.account))];
+    return out.sort((a, b) => order.indexOf(a.account) - order.indexOf(b.account));
   }, [events, todays]);
   const shown = events.filter((e) => !hidden.includes(e.calendar));
   const today = todays.filter((e) => !e.allDay && e.status !== "declined" && !hidden.includes(e.calendar));

@@ -33,6 +33,10 @@ export interface CalEvent {
   color: string;
   /** The owning calendar's name, for the list of calendars that can be hidden. */
   calendar: string;
+  /** The Google account it was read with (its email), "" on a Deck with one account. */
+  account: string;
+  /** Google's id for the event across calendars, so a meeting on two accounts' calendars is drawn once. */
+  uid: string;
   /** The event's page in Google Calendar. */
   url: string;
   /** True for an all-day event, which lives in the band above the grid rather than in it. */
@@ -53,6 +57,7 @@ export interface Guest {
 /** Google's shape, as much of it as this plugin reads. */
 export interface GoogleEvent {
   id?: string;
+  iCalUID?: string;
   status?: string;
   summary?: string;
   description?: string;
@@ -149,7 +154,7 @@ function selfStatus(e: GoogleEvent): CalEvent["status"] {
  * holiday painting two columns. And a timed event running past midnight is split at midnight
  * into one block per day, because a block belongs to a column and cannot span two.
  */
-export function toEvents(items: GoogleEvent[], color = "", calendar = ""): CalEvent[] {
+export function toEvents(items: GoogleEvent[], color = "", calendar = "", account = ""): CalEvent[] {
   const out: CalEvent[] = [];
 
   for (const [i, e] of items.entries()) {
@@ -173,7 +178,8 @@ export function toEvents(items: GoogleEvent[], color = "", calendar = ""): CalEv
       recurrence: e.recurringEventId ? "Repeats" : "",
       description: plainText(e.description ?? ""),
       status: selfStatus(e),
-      color, calendar,
+      color, calendar, account,
+      uid: e.iCalUID || e.id || `${i}`,
       url: /^https:\/\//.test(e.htmlLink ?? "") ? e.htmlLink! : "",
     };
 
@@ -329,4 +335,20 @@ export function monthCells(year: number, month: number): { date: Date; inMonth: 
     const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
     return { date, inMonth: date.getMonth() === month };
   });
+}
+
+/**
+ * Several accounts' events as one list: a meeting on more than one of them (both were invited) is kept once,
+ * from the first account that has it, which is the default account when the lists come in Deck's order.
+ */
+export function mergeAccounts(lists: CalEvent[][]): CalEvent[] {
+  const seen = new Set<string>();
+  const out: CalEvent[] = [];
+  for (const e of lists.flat()) {
+    const k = `${e.uid}|${e.dayKey}|${e.time}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(e);
+  }
+  return out;
 }

@@ -3,8 +3,8 @@
 // The plugin never sees a refresh token: it asks Deck for a short-lived access token and makes
 // the API call itself. That is the point of Deck owning the auth — a plugin that leaks a token
 // here leaks an hour of read-only calendar access, not a Google account.
-import { googleToken, configRead, configWrite } from "../shim/bridge.js";
-import { toEvents, weekBounds, weekDays, type CalEvent, type GoogleEvent } from "./events";
+import { googleAccounts, googleToken, configRead, configWrite } from "../shim/bridge.js";
+import { mergeAccounts, toEvents, weekBounds, weekDays, type CalEvent, type GoogleEvent } from "./events";
 
 /** Cached under the "plugin-" prefix, in Deck's config dir on this machine.
  *  Deliberately NOT "calendar-cache": that one belongs to Home's rail, and sharing the key would
@@ -19,7 +19,7 @@ const CACHE = "plugin-calendar";
  * something like `e.guests.filter` rather than as a stale list. Ignoring a cache whose version
  * does not match costs one fetch and cannot do that.
  */
-const SHAPE = 3;
+const SHAPE = 4;
 
 export interface Cached {
   shape?: number;
@@ -48,6 +48,18 @@ export async function readCache(): Promise<Cached | null> {
  */
 export async function clearCache(): Promise<void> {
   await configWrite(CACHE, "").catch((e) => console.warn("[calendar] cache clear failed", e));
+}
+
+/**
+ * Drop what was read with `account` from the cached week: it was disconnected, and its meetings are not to stay
+ * on disk after it.
+ */
+export async function forgetAccount(account: string): Promise<void> {
+  const c = await readCache();
+  if (!c) return;
+  const events = c.events.filter((e) => e.account !== account);
+  if (events.length === c.events.length) return;
+  await configWrite(CACHE, JSON.stringify({ ...c, events })).catch((e) => console.warn("[calendar] cache save failed", e));
 }
 
 /** The key a week's cache is stamped with: its Sunday, local. */
@@ -90,7 +102,7 @@ async function calendars(token: string): Promise<CalListEntry[]> {
 }
 
 /**
- * Fetch one week from every selected calendar.
+ * Fetch one week from every selected calendar of every connected Google account.
  *
  * `singleEvents` expands a recurring series into its occurrences — without it a daily standup
  * comes back as one event with a recurrence rule, and the week would show it once. `orderBy` is
@@ -98,7 +110,29 @@ async function calendars(token: string): Promise<CalListEntry[]> {
  * so it is left off.
  */
 export async function fetchWeek(weekOffset: number): Promise<CalEvent[]> {
-  const token = await googleToken();
+  // Every connected account, the default first. A Deck from before there could be several has no
+  // googleAccounts, and its one account is the one googleToken() gives; with none connected, that call
+  // is also what says so.
+  // Through a then, since on such a Deck the call throws rather than rejects.
+  const accounts: (string | undefined)[] = await Promise.resolve().then(() => googleAccounts())
+    .then((l) => (l.length ? l.map((a) => a.email) : [undefined]), () => [undefined]);
+  const results = await Promise.allSettled(accounts.map((a) => fetchAccount(weekOffset, a)));
+
+  // One account that fails (its sign-in expired) must not cost the others' week.
+  for (const [i, r] of results.entries()) {
+    if (r.status === "rejected") console.warn(`[calendar] reading ${accounts[i] ?? "the account"} failed`, r.reason);
+  }
+  if (results.every((r) => r.status === "rejected")) throw (results[0] as PromiseRejectedResult).reason;
+  const events = mergeAccounts(results.map((r) => (r.status === "fulfilled" ? r.value : [])));
+
+  const cache: Cached = { shape: SHAPE, week: weekKey(weekOffset), events, fetched: Date.now() };
+  await configWrite(CACHE, JSON.stringify(cache)).catch((e) => console.warn("[calendar] cache save failed", e));
+  return events;
+}
+
+/** One account's week, from every calendar it has selected. */
+async function fetchAccount(weekOffset: number, account: string | undefined): Promise<CalEvent[]> {
+  const token = await googleToken(account);
   const { timeMin, timeMax } = weekBounds(weekOffset);
 
   const list = await calendars(token);
@@ -111,16 +145,12 @@ export async function fetchWeek(weekOffset: number): Promise<CalEvent[]> {
     // A week across several calendars passes 50 easily; holidays alone can fill a page.
     url.searchParams.set("maxResults", "250");
     const res = await get<{ items?: GoogleEvent[] }>(url, token);
-    return toEvents(res.items ?? [], cal.backgroundColor ?? "", cal.summary ?? "");
+    return toEvents(res.items ?? [], cal.backgroundColor ?? "", cal.summary ?? "", account ?? "");
   }));
 
   // One calendar that refuses (a shared one whose access was revoked) must not cost the week.
-  const events = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
   if (results.every((r) => r.status === "rejected") && results.length > 0) {
     throw (results[0] as PromiseRejectedResult).reason;
   }
-
-  const cache: Cached = { shape: SHAPE, week: weekKey(weekOffset), events, fetched: Date.now() };
-  await configWrite(CACHE, JSON.stringify(cache)).catch((e) => console.warn("[calendar] cache save failed", e));
-  return events;
+  return results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
 }

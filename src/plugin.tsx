@@ -16,7 +16,7 @@ import { createPortal } from "../shim/react-dom.js";
 import { listen } from "../shim/event.js";
 import { StatusItem } from "../shim/ui.js";
 import { currentIndex, until, type CalEvent } from "./events";
-import { clearCache, readCache, weekKey } from "./api";
+import { clearCache, forgetAccount, readCache, weekKey } from "./api";
 import { Calendar } from "./Calendar";
 import { checkReminders, isOpen, setOpen as setModalOpen, subscribe, TICK_MS } from "./store";
 
@@ -81,10 +81,12 @@ export function Provider({ children }: { children: ReactNode }) {
   // the backend knowing that key would put plugin knowledge into Rust. The event is the seam.
   //
   // The same event fires on sign-IN, where clearing would throw away a week the grid may have
-  // just fetched, so the account is checked first: `googleAccount()` is null only when there are
-  // no tokens, which is the disconnected case and no other.
+  // just fetched. Deck says which account went (`account` null: all of them); a Deck from before
+  // several accounts says nothing, and there `googleAccount()` is null only when disconnected.
   useEffect(() => {
-    const un = listen("google-auth-changed", () => {
+    const un = listen<{ account: string | null; removed: boolean } | null>("google-auth-changed", (ev) => {
+      const p = ev.payload;
+      if (p) { if (p.removed) void (p.account ? forgetAccount(p.account) : clearCache()); return; }
       void googleAccount().then((a) => { if (!a) void clearCache(); }).catch((e) => console.warn("[calendar] account check failed", e));
     });
     return () => { void un.then((f) => f()); };

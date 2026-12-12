@@ -44,7 +44,7 @@ export function Details({ e, onClose }: { e: CalEvent; onClose: () => void }) {
         </div>
         <div className="mt-1 text-[12.5px] text-text-secondary">{when}{e.allDay ? " · all day" : ` · ${e.time} – ${e.end}`}</div>
         {e.calendar && (
-          <div className="mt-1 flex items-center gap-1.5 text-[11.5px] text-text-muted"><span className="size-2 rounded-full" style={{ background: color }} />{e.calendar}</div>
+          <div className="mt-1 flex items-center gap-1.5 text-[11.5px] text-text-muted"><span className="size-2 rounded-full" style={{ background: color }} />{e.calendar}{e.account && e.account !== e.calendar ? ` · ${e.account}` : ""}</div>
         )}
 
         {e.link && (

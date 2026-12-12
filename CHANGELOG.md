@@ -8,6 +8,9 @@
   in 24 hours throughout.
 - An event's details open in a sheet at the right, with each guest's answer, your own, and Open in
   Google Calendar. Escape closes the sheet alone.
+- Every Google account connected in Deck, not only the default one: each account's calendars are listed
+  under it, and a meeting on two of them is shown once. Disconnecting an account removes its events.
+  Needs a Deck that holds several accounts; on an older one it shows the one account, as before.
 
 ## 1.1.1 (2026-10-30)
 
