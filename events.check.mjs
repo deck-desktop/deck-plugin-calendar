@@ -24,7 +24,7 @@ await build({
   entryPoints: [join(import.meta.dirname, "src/events.ts")],
   outfile: out, format: "esm", bundle: false,
 });
-const { toEvents, layout, until, minutes, weekDays, weekBounds, currentIndex, dueSoon } =
+const { toEvents, layout, until, minutes, weekDays, weekBounds, currentIndex, dueSoon, weekOffsetOf, monthCells } =
   await import(`file://${out}`);
 rmSync(dir, { recursive: true, force: true });
 
@@ -221,5 +221,27 @@ assert.equal(dueSoon([{ id: "u", allDay: false, status: "unknown",
 // The plugin's cache key must stay off Home's, or each refresh clobbers the other's shape.
 const api = readFileSync(join(import.meta.dirname, "src/api.ts"), "utf8");
 assert.match(api, /const CACHE = "plugin-calendar"/);
+
+// The week a date is in, from this one; and a month's small grid, whole weeks, Sunday first.
+{
+
+  const today = new Date(2026, 11, 10); // Thu 10 Dec 2026
+  assert.equal(weekOffsetOf(new Date(2026, 11, 6), today), 0, "Sunday is this week");
+  assert.equal(weekOffsetOf(new Date(2026, 11, 13), today), 1);
+  assert.equal(weekOffsetOf(new Date(2026, 10, 30), today), -1);
+  assert.equal(weekOffsetOf(new Date(2027, 2, 30), today), 16, "across a daylight-saving change");
+  const dec = monthCells(2026, 11);
+  assert.equal(dec.length, 35);
+  assert.equal(dec[0].date.toDateString(), new Date(2026, 10, 29).toDateString(), "from the Sunday before the 1st");
+  assert.equal(dec.filter((c) => c.inMonth).length, 31);
+  assert.equal(monthCells(2026, 1).length, 28, "February 2026 is exactly four weeks");
+}
+// The calendar's name and the event's page come through.
+{
+  const [e] = toEvents([{ id: "n", summary: "x", htmlLink: "https://www.google.com/calendar/event?eid=1", start: { dateTime: "2026-12-10T10:00:00" }, end: { dateTime: "2026-12-10T11:00:00" } }], "#123456", "Work");
+  assert.equal(e.calendar, "Work");
+  assert.match(e.url, /^https:\/\/www\.google\.com\/calendar/);
+  assert.equal(toEvents([{ id: "j", summary: "x", htmlLink: "javascript:alert(1)", start: { dateTime: "2026-12-10T10:00:00" } }])[0].url, "", "only an https page");
+}
 
 console.log("calendar: all checks passed");

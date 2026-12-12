@@ -19,7 +19,7 @@ const CACHE = "plugin-calendar";
  * something like `e.guests.filter` rather than as a stale list. Ignoring a cache whose version
  * does not match costs one fetch and cannot do that.
  */
-const SHAPE = 2;
+const SHAPE = 3;
 
 export interface Cached {
   shape?: number;
@@ -111,7 +111,7 @@ export async function fetchWeek(weekOffset: number): Promise<CalEvent[]> {
     // A week across several calendars passes 50 easily; holidays alone can fill a page.
     url.searchParams.set("maxResults", "250");
     const res = await get<{ items?: GoogleEvent[] }>(url, token);
-    return toEvents(res.items ?? [], cal.backgroundColor ?? "");
+    return toEvents(res.items ?? [], cal.backgroundColor ?? "", cal.summary ?? "");
   }));
 
   // One calendar that refuses (a shared one whose access was revoked) must not cost the week.

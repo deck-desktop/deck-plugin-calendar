@@ -10,11 +10,13 @@ with **Calendar: open**.
 
 - **The footer readout** shows your next meeting today and how long until it starts, with a
   **Join** button when the meeting has a link. Click it to open the grid.
-- **The week grid** draws every calendar selected in your Google account, each in its own colour,
-  with a line at the current time. **Today** and the arrows move between weeks, and **Refresh**
-  fetches the week again. Escape closes it.
-- **Click a meeting** for its details: time, **Join**, how it repeats, location, and the guests
-  with who has accepted or declined.
+- **The grid** draws every calendar selected in your Google account, each in its own colour,
+  with a line at the current time, a week at a time or one day (**Day** / **Week**). **Today**
+  and the arrows move along, and **Refresh** fetches the week again. Escape closes it.
+- **The column at the left** has your next meeting with its countdown and **Join**, the rest of
+  today, a month to jump to any day, and your calendars, each of which can be hidden here.
+- **Click a meeting** for its details in a sheet at the right: time, **Join**, how it repeats,
+  location, the guests with each one's answer, your own answer, and **Open in Google Calendar**.
 - **Reminders.** Five minutes before a meeting, Deck posts a notification with **Join** (or
   **Open calendar** when there is no link) and **Dismiss**. Its countdown updates each minute, and
   it goes away once the meeting starts. **Calendar: check for reminders now** in the palette checks

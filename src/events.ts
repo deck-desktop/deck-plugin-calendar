@@ -31,6 +31,10 @@ export interface CalEvent {
   status: "accepted" | "declined" | "tentative" | "unknown";
   /** The owning calendar's colour, so several calendars stay tellable apart. */
   color: string;
+  /** The owning calendar's name, for the list of calendars that can be hidden. */
+  calendar: string;
+  /** The event's page in Google Calendar. */
+  url: string;
   /** True for an all-day event, which lives in the band above the grid rather than in it. */
   allDay: boolean;
   /** Minutes since local midnight. Both -1 for an all-day event. */
@@ -54,6 +58,7 @@ export interface GoogleEvent {
   description?: string;
   organizer?: { displayName?: string; email?: string; self?: boolean };
   recurringEventId?: string;
+  htmlLink?: string;
   hangoutLink?: string;
   location?: string;
   start?: { dateTime?: string; date?: string };
@@ -144,7 +149,7 @@ function selfStatus(e: GoogleEvent): CalEvent["status"] {
  * holiday painting two columns. And a timed event running past midnight is split at midnight
  * into one block per day, because a block belongs to a column and cannot span two.
  */
-export function toEvents(items: GoogleEvent[], color = ""): CalEvent[] {
+export function toEvents(items: GoogleEvent[], color = "", calendar = ""): CalEvent[] {
   const out: CalEvent[] = [];
 
   for (const [i, e] of items.entries()) {
@@ -168,7 +173,8 @@ export function toEvents(items: GoogleEvent[], color = ""): CalEvent[] {
       recurrence: e.recurringEventId ? "Repeats" : "",
       description: plainText(e.description ?? ""),
       status: selfStatus(e),
-      color,
+      color, calendar,
+      url: /^https:\/\//.test(e.htmlLink ?? "") ? e.htmlLink! : "",
     };
 
     if (e.start?.date) {
@@ -303,4 +309,24 @@ export function currentIndex(events: CalEvent[], nowMin: number): number {
 export function dueSoon(events: CalEvent[], nowMin: number, threshold: number): CalEvent[] {
   return events.filter((e) => !e.allDay && e.status !== "declined"
     && e.startMin - nowMin > 0 && e.startMin - nowMin <= threshold);
+}
+
+/** How many weeks the week holding `date` is from this one (Sunday-first weeks, as weekDays draws). */
+export function weekOffsetOf(date: Date, today = new Date()): number {
+  const sunday = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - x.getDay()); return x; };
+  // Rounded: a week across a daylight-saving change is an hour short or long.
+  return Math.round((sunday(date).getTime() - sunday(today).getTime()) / (7 * 864e5));
+}
+
+/** The days a month's small grid shows, Sunday first: the month's own and enough of the months either side to
+ *  fill whole weeks. */
+export function monthCells(year: number, month: number): { date: Date; inMonth: boolean }[] {
+  const first = new Date(year, month, 1);
+  const start = new Date(year, month, 1 - first.getDay());
+  const days = new Date(year, month + 1, 0).getDate();
+  const weeks = Math.ceil((first.getDay() + days) / 7);
+  return Array.from({ length: weeks * 7 }, (_, i) => {
+    const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+    return { date, inMonth: date.getMonth() === month };
+  });
 }
