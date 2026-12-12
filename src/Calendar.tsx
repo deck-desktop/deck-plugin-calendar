@@ -123,7 +123,7 @@ export function Calendar() {
           <div className="mx-4 mt-3 flex items-start gap-2 rounded-[8px] border border-subtle bg-elev px-3 py-2 text-[12px] leading-relaxed"
             style={{ color: disconnected ? "var(--text-secondary)" : "rgb(var(--tone-red-400))" }}>
             {disconnected ? <Link2 size={13} className="mt-0.5 shrink-0" /> : <AlertCircle size={13} className="mt-0.5 shrink-0" />}
-            <span className="min-w-0">{disconnected ? "Connect a Google account from the chip at the top right, or add a calendar by its address, to see your calendar." : err}</span>
+            <span className="min-w-0">{disconnected ? "Connect a Google account from the chip at the top right, or add a calendar by its link, to see your calendar." : err}</span>
           </div>
         )}
         <Grid days={days} events={shown} now={now} open={open?.id ?? null} onOpen={(e) => setOpen((o) => (o?.id === e.id ? null : e))} />

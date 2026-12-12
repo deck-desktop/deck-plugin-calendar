@@ -22,7 +22,7 @@ with **Calendar: open**.
   it goes away once the meeting starts. **Calendar: check for reminders now** in the palette checks
   at once.
 
-- **Add by address**, under the calendars, adds a calendar by its secret address in iCal format, from
+- **Add by link**, under the calendars, adds a calendar by its private link (its secret iCal address), from
   its settings in Google Calendar, Outlook or iCloud (`https://` or `webcal://`). It is read beside the
   Google accounts, works with none connected, and is removed with the × on its row. Anyone with that
   address can read the calendar, so once added Deck shows only the site it is from.
@@ -37,6 +37,6 @@ connection and gives the plugin a short-lived token; the plugin never sees the a
 token.
 
 The events of the week on screen are cached in Deck's config as `plugin-calendar`, on this
-machine. Disconnecting an account, or removing a calendar added by its address, clears its events.
+machine. Disconnecting an account, or removing a calendar added by its link, clears its events.
 Addresses are kept in the plugin's `feeds` config; reading them is why the plugin asks for
 **network**.

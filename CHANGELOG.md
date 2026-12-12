@@ -12,7 +12,7 @@
   under it, and a meeting on two of them is shown once. Disconnecting an account removes its events.
   Needs a Deck that holds several accounts; on an older one it shows the one account, as before.
 - Add a calendar by its secret iCal address (Google, Outlook, iCloud; `https://` or `webcal://`), from
-  **Add by address** under the calendars. Repeating events, moved or skipped occurrences and time zones are
+  **Add by link** under the calendars, a dialog that says where each app keeps the link. Repeating events, moved or skipped occurrences and time zones are
   read as the calendar app does; a meeting link in the notes becomes **Join**. Works with no Google account.
   Asks for the **network** permission, to read the address.
 
