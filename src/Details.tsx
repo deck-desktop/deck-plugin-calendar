@@ -34,7 +34,7 @@ export function Details({ e, onClose }: { e: CalEvent; onClose: () => void }) {
 
   return (
     <motion.div key={e.id} initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.18, ease: "easeOut" }}
-      className="absolute bottom-3 right-3 top-3 z-30 flex w-[340px] flex-col overflow-hidden rounded-[10px] border border-subtle shadow-2xl"
+      className="absolute bottom-3 right-3 top-3 z-30 flex w-[340px] flex-col overflow-hidden rounded-[8px] border border-subtle shadow-2xl"
       style={{ background: "var(--bg-card)" }}>
       <div className="h-1 shrink-0" style={{ background: color }} />
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin p-5">
