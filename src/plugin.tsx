@@ -43,7 +43,7 @@ function Modal() {
         // Grows with the window instead of stopping at a fixed ceiling: seven day columns is the
         // layout that most wants width, and 1100px left half a large screen empty. The 94vw
         // floor still keeps it off the edges, and 1600px stops it becoming a wall of grid.
-        className="flex h-[88vh] w-[min(1600px,94vw)] flex-col overflow-hidden rounded-[12px] border border-subtle shadow-2xl"
+        className="flex h-[88vh] w-[min(1600px,94vw)] flex-col overflow-hidden rounded-[8px] border border-subtle shadow-2xl"
         style={{ background: "var(--bg-card)" }}>
         <Calendar />
       </div>

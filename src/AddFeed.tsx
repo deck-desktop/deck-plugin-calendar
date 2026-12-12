@@ -82,7 +82,7 @@ function Dialog({ onClose, onAdded }: { onClose: () => void; onAdded: () => void
         transition={{ duration: 0.16, ease: "easeOut" }}
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => { e.preventDefault(); if (address.trim() && !busy) void add(); }}
-        className="w-[440px] max-w-[92vw] overflow-hidden rounded-[12px] border border-subtle bg-card shadow-2xl">
+        className="w-[440px] max-w-[92vw] overflow-hidden rounded-[8px] border border-subtle bg-card shadow-2xl">
         <div className="flex items-start gap-3 px-5 pb-1 pt-4">
           <div className="min-w-0 flex-1">
             <h2 className="text-[15px] font-semibold text-text-primary">Add a calendar by its link</h2>
