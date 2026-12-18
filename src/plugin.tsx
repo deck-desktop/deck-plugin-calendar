@@ -164,3 +164,9 @@ export function commands() {
       run: () => { void checkReminders(); } },
   ];
 }
+
+// A pane as well as the footer's modal, so the + offers it, on the phone too.
+export const PaneView = () => <Calendar />;
+
+// Its tab on Deck's phone app: the week's days and their events, drawn for a phone (mobile/Mobile.tsx).
+export { Mobile } from "./mobile/Mobile";
